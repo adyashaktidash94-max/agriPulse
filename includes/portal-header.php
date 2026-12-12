@@ -15,8 +15,20 @@ $useCharts = $useCharts ?? false;
 $useCropsJs = $useCropsJs ?? false;
 $useWeatherJs = $useWeatherJs ?? false;
 $useAdvisoriesJs = $useAdvisoriesJs ?? false;
+$useNotificationsJs = $useNotificationsJs ?? false;
 $useAdminJs = $useAdminJs ?? false;
 $useDashboardJs = $useDashboardJs ?? true;
+
+$sidebarUnreadCount = 0;
+if ($portalRole === 'farmer') {
+    try {
+        $uStmt = getDBConnection()->prepare('SELECT COUNT(*) FROM notifications WHERE user_id = :uid AND is_read = 0');
+        $uStmt->execute([':uid' => (int) $user['id']]);
+        $sidebarUnreadCount = (int) $uStmt->fetchColumn();
+    } catch (Throwable $e) {
+        $sidebarUnreadCount = 0;
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="<?= e(currentLanguage()) ?>">
@@ -100,6 +112,12 @@ $useDashboardJs = $useDashboardJs ?? true;
                 <li>
                     <a href="<?= e(appUrl('farmer/frost-protection.php')) ?>" class="<?= $activeNav === 'frost-protection' ? 'active' : '' ?>">
                         <span class="nav-item-label"><?= e(t('nav_frost', 'Frost Protection')) ?></span>
+                    </a>
+                </li>
+                <li>
+                    <a href="<?= e(appUrl('farmer/notifications.php')) ?>" class="<?= $activeNav === 'notifications' ? 'active' : '' ?>">
+                        <span class="nav-item-label"><?= e(t('nav_notifications', 'Notifications')) ?></span>
+                        <span id="sidebarNotifCount" class="nav-phase-tag <?= $sidebarUnreadCount === 0 ? 'is-hidden' : '' ?>"><?= $sidebarUnreadCount ?></span>
                     </a>
                 </li>
             <?php else: ?>

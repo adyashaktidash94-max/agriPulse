@@ -7,6 +7,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../includes/auth-check.php';
+require_once __DIR__ . '/../../services/NotificationService.php';
 
 $admin = requireRole('admin', true);
 $method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
@@ -174,6 +175,32 @@ try {
         ':reviewed_by' => $adminId,
     ]);
     $newId = (int) $pdo->lastInsertId();
+
+    // Notify targeted farmer(s) when published
+    if ($reviewStatus === 'published') {
+        $notifService = new NotificationService($pdo);
+        $notifType = match ($advisoryType) {
+            'frost' => 'frost_warning',
+            'irrigation' => 'irrigation_alert',
+            'spray' => 'weather_warning',
+            default => 'crop_advisory',
+        };
+        $dedupKey = 'exp_adv_' . $newId . '_' . date('Y-m-d');
+
+        if ($farmId !== null) {
+            $ownerStmt = $pdo->prepare('SELECT farmer_id FROM farms WHERE id = :fid AND is_active = 1 LIMIT 1');
+            $ownerStmt->execute([':fid' => $farmId]);
+            $ownerId = $ownerStmt->fetchColumn();
+            if ($ownerId) {
+                $notifService->createNotification((int) $ownerId, $notifType, $severity, $title, $summary, $farmId, $newId, $dedupKey);
+            }
+        } else {
+            $targetFarmers = $pdo->query("SELECT id FROM users WHERE role = 'farmer' AND status = 'active'")->fetchAll(PDO::FETCH_COLUMN);
+            foreach ($targetFarmers as $uid) {
+                $notifService->createNotification((int) $uid, $notifType, $severity, $title, $summary, null, $newId, $dedupKey);
+            }
+        }
+    }
 
     logAudit($adminId, 'admin_advisory_published', 'advisory', $newId, ['title' => $title]);
     jsonResponse(['success' => true, 'message' => 'Advisory published successfully.', 'id' => $newId], 201);

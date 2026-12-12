@@ -75,6 +75,20 @@ $totalCropsStmt = $pdo->prepare(
 );
 $totalCropsStmt->execute([':farmer_id' => $farmerId]);
 $totalActiveCrops = (int) $totalCropsStmt->fetchColumn();
+
+$unreadStmt = $pdo->prepare('SELECT COUNT(*) FROM notifications WHERE user_id = :uid AND is_read = 0');
+$unreadStmt->execute([':uid' => $farmerId]);
+$unreadCount = (int) $unreadStmt->fetchColumn();
+
+$recentNotifStmt = $pdo->prepare(
+    'SELECT id, notification_type, severity, title, message, is_read, created_at
+     FROM notifications
+     WHERE user_id = :uid
+     ORDER BY is_read ASC, created_at DESC
+     LIMIT 4'
+);
+$recentNotifStmt->execute([':uid' => $farmerId]);
+$recentNotifications = $recentNotifStmt->fetchAll();
 ?>
 
 <div class="page-header-row">
@@ -121,9 +135,9 @@ $totalActiveCrops = (int) $totalCropsStmt->fetchColumn();
     </div>
 
     <div class="kpi-card">
-        <div class="kpi-label">Active Advisories</div>
-        <div class="kpi-value"><?= count($recentAdvisories) ?></div>
-        <div class="kpi-sub"><a href="<?= e(appUrl('farmer/advisories.php')) ?>">View advisories</a></div>
+        <div class="kpi-label">Unread Notifications</div>
+        <div class="kpi-value"><?= $unreadCount ?></div>
+        <div class="kpi-sub"><a href="<?= e(appUrl('farmer/notifications.php')) ?>">View inbox &amp; history</a></div>
     </div>
 </section>
 
@@ -261,26 +275,46 @@ $totalActiveCrops = (int) $totalCropsStmt->fetchColumn();
     </div>
 </section>
 
-<section class="card">
-    <div class="card-header-flex">
-        <h3>Recent Advisories</h3>
-        <div class="table-actions">
-            <a href="<?= e(appUrl('farmer/spray-advisory.php')) ?>" class="btn btn-outline btn-sm">Spray Check</a>
-            <a href="<?= e(appUrl('farmer/advisories.php')) ?>" class="btn btn-primary btn-sm">View All Advisories</a>
+<div class="grid-2">
+    <section class="card">
+        <div class="card-header-flex">
+            <h3>Recent Advisories</h3>
+            <div class="table-actions">
+                <a href="<?= e(appUrl('farmer/spray-advisory.php')) ?>" class="btn btn-outline btn-sm">Spray Check</a>
+                <a href="<?= e(appUrl('farmer/advisories.php')) ?>" class="btn btn-primary btn-sm">View All Advisories</a>
+            </div>
         </div>
-    </div>
-    <div id="dashboardAdvisoriesBox">
-        <?php if (empty($recentAdvisories)): ?>
-            <p class="text-muted" style="margin:0;">No advisories generated yet for this farm. <a href="<?= e(appUrl('farmer/advisories.php')) ?>">Run rule evaluation</a> to generate crop-specific spray, irrigation, and frost advisories.</p>
+        <div id="dashboardAdvisoriesBox">
+            <?php if (empty($recentAdvisories)): ?>
+                <p class="text-muted" style="margin:0;">No advisories generated yet for this farm. <a href="<?= e(appUrl('farmer/advisories.php')) ?>">Run rule evaluation</a> to generate crop-specific spray, irrigation, and frost advisories.</p>
+            <?php else: ?>
+                <?php foreach ($recentAdvisories as $adv): ?>
+                    <div class="alert alert-info" style="margin-bottom:0.65rem;">
+                        <strong><?= e($adv['title']) ?></strong>
+                        <div><?= e($adv['summary']) ?></div>
+                    </div>
+                <?php endforeach; ?>
+            <?php endif; ?>
+        </div>
+    </section>
+
+    <section class="card">
+        <div class="card-header-flex">
+            <h3>Recent Notifications</h3>
+            <a href="<?= e(appUrl('farmer/notifications.php')) ?>" class="btn btn-outline btn-sm">Inbox &amp; History</a>
+        </div>
+        <?php if (empty($recentNotifications)): ?>
+            <p class="text-muted" style="margin:0;">No weather warnings, crop advisories, or announcements yet.</p>
         <?php else: ?>
-            <?php foreach ($recentAdvisories as $adv): ?>
-                <div class="alert alert-info" style="margin-bottom:0.65rem;">
-                    <strong><?= e($adv['title']) ?></strong>
-                    <div><?= e($adv['summary']) ?></div>
+            <?php foreach ($recentNotifications as $n): ?>
+                <div class="alert <?= (int) $n['is_read'] === 0 ? 'alert-warning' : 'alert-info' ?>" style="margin-bottom:0.65rem;">
+                    <strong><?= e($n['title']) ?></strong>
+                    <div style="font-size:0.86rem;"><?= e($n['message']) ?></div>
+                    <small class="text-muted"><?= e(str_replace('_', ' ', $n['notification_type'])) ?> &middot; <?= e((string) $n['created_at']) ?></small>
                 </div>
             <?php endforeach; ?>
         <?php endif; ?>
-    </div>
-</section>
+    </section>
+</div>
 
 <?php require_once __DIR__ . '/../includes/portal-footer.php'; ?>

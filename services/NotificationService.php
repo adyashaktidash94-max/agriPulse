@@ -66,17 +66,21 @@ class NotificationService
     {
         $severity = (string) ($advisory['severity'] ?? 'info');
         $suitability = (string) ($advisory['suitability_status'] ?? 'info');
+        $advType = (string) ($advisory['advisory_type'] ?? 'general');
 
-        // Only notify on actionable warnings/alerts or moderate+ advisories
-        if (!in_array($severity, ['moderate', 'high', 'critical'], true) && !in_array($suitability, ['unsuitable', 'alert'], true)) {
+        // Notify on actionable warnings/alerts, moderate+ advisories, or new crop-stage advisories
+        $isActionable = in_array($severity, ['moderate', 'high', 'critical'], true)
+            || in_array($suitability, ['unsuitable', 'alert', 'caution'], true)
+            || $advType === 'crop_stage';
+
+        if (!$isActionable) {
             return false;
         }
 
-        $advType = (string) ($advisory['advisory_type'] ?? 'general');
         $notifType = match ($advType) {
             'frost' => 'frost_warning',
             'irrigation' => 'irrigation_alert',
-            'spray' => ($suitability === 'unsuitable' ? 'weather_warning' : 'crop_advisory'),
+            'spray' => (in_array($suitability, ['unsuitable', 'caution'], true) ? 'weather_warning' : 'crop_advisory'),
             default => 'crop_advisory',
         };
 

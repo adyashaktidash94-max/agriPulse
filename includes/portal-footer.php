@@ -25,6 +25,9 @@ declare(strict_types=1);
 <?php if (!empty($useAdvisoriesJs)): ?>
     <script src="<?= e(appUrl('public/js/advisories.js')) ?>" defer></script>
 <?php endif; ?>
+<?php if (!empty($useNotificationsJs)): ?>
+    <script src="<?= e(appUrl('public/js/notifications.js')) ?>" defer></script>
+<?php endif; ?>
 <?php if (!empty($useAdminJs)): ?>
     <script src="<?= e(appUrl('public/js/admin.js')) ?>" defer></script>
 <?php endif; ?>
