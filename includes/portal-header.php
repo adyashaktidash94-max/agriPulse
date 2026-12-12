@@ -114,6 +114,11 @@ $useDashboardJs = $useDashboardJs ?? true;
                         <span class="nav-item-label">Farmers &amp; Users</span>
                     </a>
                 </li>
+                <li>
+                    <a href="<?= e(appUrl('admin/locations.php')) ?>" class="<?= $activeNav === 'locations' ? 'active' : '' ?>">
+                        <span class="nav-item-label">Locations Directory</span>
+                    </a>
+                </li>
 
                 <li class="sidebar-section-label">Agronomy &amp; Rules</li>
                 <li>

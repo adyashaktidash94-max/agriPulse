@@ -126,6 +126,7 @@ $messages = $pdo->query(
     <div class="card-header-flex">
         <h3>Public Contact Inquiries (<?= count($messages) ?>)</h3>
     </div>
+    <div id="adminContactAlert" class="alert is-hidden" role="alert"></div>
     <div class="table-responsive">
         <table class="data-table">
             <thead>

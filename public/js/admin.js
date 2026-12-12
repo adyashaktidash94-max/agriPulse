@@ -115,6 +115,7 @@
                         (u.status !== 'active'
                             ? '<button type="button" class="btn btn-outline btn-sm js-user-status" data-id="' + escapeHtml(u.id) + '" data-status="active">Activate</button>'
                             : '<button type="button" class="btn btn-sm btn-danger-outline js-user-status" data-id="' + escapeHtml(u.id) + '" data-status="suspended">Suspend</button>') +
+                        '<button type="button" class="btn btn-outline btn-sm js-user-role" data-id="' + escapeHtml(u.id) + '" data-role="' + (u.role === 'admin' ? 'farmer' : 'admin') + '">' + (u.role === 'admin' ? 'Make Farmer' : 'Make Admin') + '</button>' +
                         '</div></td>' +
                         '</tr>'
                     );
@@ -130,24 +131,46 @@
         }
 
         tableBody.addEventListener('click', async (event) => {
-            const btn = event.target.closest('.js-user-status');
-            if (!btn) return;
-            if (!window.confirm('Change account status to "' + btn.dataset.status + '"?')) return;
+            const statusBtn = event.target.closest('.js-user-status');
+            const roleBtn = event.target.closest('.js-user-role');
 
-            try {
-                const res = await App.apiFetch('api/admin/users.php', {
-                    method: 'POST',
-                    body: {
-                        csrf_token: App.csrfToken,
-                        action: 'update_status',
-                        user_id: btn.dataset.id,
-                        status: btn.dataset.status,
-                    },
-                });
-                App.showFormAlert(alertBox, 'success', res.message);
-                await loadUsers();
-            } catch (err) {
-                App.showFormAlert(alertBox, 'danger', err.message);
+            if (statusBtn) {
+                if (!window.confirm('Change account status to "' + statusBtn.dataset.status + '"?')) return;
+                try {
+                    const res = await App.apiFetch('api/admin/users.php', {
+                        method: 'POST',
+                        body: {
+                            csrf_token: App.csrfToken,
+                            action: 'update_status',
+                            user_id: statusBtn.dataset.id,
+                            status: statusBtn.dataset.status,
+                        },
+                    });
+                    App.showFormAlert(alertBox, 'success', res.message);
+                    await loadUsers();
+                } catch (err) {
+                    App.showFormAlert(alertBox, 'danger', err.message);
+                }
+                return;
+            }
+
+            if (roleBtn) {
+                if (!window.confirm('Change user role to "' + roleBtn.dataset.role + '"?')) return;
+                try {
+                    const res = await App.apiFetch('api/admin/users.php', {
+                        method: 'POST',
+                        body: {
+                            csrf_token: App.csrfToken,
+                            action: 'update_role',
+                            user_id: roleBtn.dataset.id,
+                            role: roleBtn.dataset.role,
+                        },
+                    });
+                    App.showFormAlert(alertBox, 'success', res.message);
+                    await loadUsers();
+                } catch (err) {
+                    App.showFormAlert(alertBox, 'danger', err.message);
+                }
             }
         });
 
@@ -906,6 +929,7 @@
         });
 
         if (msgBody) {
+            const contactAlert = document.getElementById('adminContactAlert') || alertBox;
             msgBody.addEventListener('change', async (e) => {
                 const sel = e.target.closest('.js-contact-status');
                 if (!sel) return;
@@ -919,12 +943,149 @@
                             status: sel.value,
                         },
                     });
-                    App.showFormAlert(alertBox, 'success', res.message);
+                    App.showFormAlert(contactAlert, 'success', res.message);
                 } catch (err) {
-                    App.showFormAlert(alertBox, 'danger', err.message);
+                    App.showFormAlert(contactAlert, 'danger', err.message);
                 }
             });
         }
+    }
+
+    // ------------------------------------------------------------------
+    // 10. Admin Location Directory Manager
+    // ------------------------------------------------------------------
+    function initAdminLocations() {
+        const form = document.getElementById('adminLocationForm');
+        const tableBody = document.getElementById('adminLocationsTableBody');
+        if (!form || !tableBody) return;
+
+        const alertBox = document.getElementById('adminLocationAlert');
+        const submitBtn = document.getElementById('adminLocationSubmitBtn');
+        const cancelBtn = document.getElementById('adminLocationCancelBtn');
+        const heading = document.getElementById('adminLocationHeading');
+        const filterForm = document.getElementById('locationFilterForm');
+
+        const resetForm = () => {
+            form.reset();
+            form.action.value = 'create';
+            form.location_id.value = '';
+            if (heading) heading.textContent = 'Add New Location';
+            submitBtn.textContent = 'Save Location';
+            if (cancelBtn) cancelBtn.classList.add('is-hidden');
+            App.clearFormErrors(form);
+        };
+
+        if (cancelBtn) cancelBtn.addEventListener('click', resetForm);
+
+        async function loadLocations() {
+            const q = document.getElementById('locationSearchInput')?.value.trim() || '';
+            const res = await App.apiFetch('api/admin/locations.php?q=' + encodeURIComponent(q));
+            const locs = res.locations || [];
+            if (locs.length === 0) {
+                tableBody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">No matching locations found.</td></tr>';
+                return;
+            }
+            tableBody.innerHTML = locs
+                .map((l) => {
+                    const nextActive = Number(l.is_active) === 1 ? 0 : 1;
+                    return (
+                        '<tr data-json="' + escapeHtml(JSON.stringify(l)) + '">' +
+                        '<td><strong>' + escapeHtml(l.state) + '</strong><br><small class="text-muted">' + escapeHtml(l.district) + '</small></td>' +
+                        '<td>' + escapeHtml(l.block) + '<br><small class="text-muted">' + escapeHtml(l.village) + '</small></td>' +
+                        '<td>' + escapeHtml(l.pincode || '-') + '</td>' +
+                        '<td>' + escapeHtml(l.latitude ?? '-') + ', ' + escapeHtml(l.longitude ?? '-') + '</td>' +
+                        '<td>' + statusBadge(Number(l.is_active) === 1 ? 'active' : 'inactive') + '</td>' +
+                        '<td><div class="table-actions">' +
+                        '<button type="button" class="btn btn-outline btn-sm js-edit-loc">Edit</button>' +
+                        '<button type="button" class="btn btn-outline btn-sm js-toggle-loc" data-id="' + escapeHtml(l.id) + '" data-active="' + nextActive + '">' + (nextActive ? 'Activate' : 'Disable') + '</button>' +
+                        '</div></td>' +
+                        '</tr>'
+                    );
+                })
+                .join('');
+        }
+
+        if (filterForm) {
+            filterForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                loadLocations();
+            });
+        }
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            App.clearFormErrors(form);
+            if (alertBox) alertBox.classList.add('is-hidden');
+
+            const payload = {
+                csrf_token: form.csrf_token.value,
+                action: form.action.value,
+                location_id: form.location_id.value,
+                state: form.state.value.trim(),
+                district: form.district.value.trim(),
+                block: form.block.value.trim(),
+                village: form.village.value.trim(),
+                pincode: form.pincode.value.trim(),
+                latitude: form.latitude.value,
+                longitude: form.longitude.value,
+            };
+
+            App.setButtonLoading(submitBtn, true, 'Saving...');
+            try {
+                const res = await App.apiFetch('api/admin/locations.php', { method: 'POST', body: payload });
+                App.showFormAlert(alertBox, 'success', res.message);
+                resetForm();
+                await loadLocations();
+            } catch (err) {
+                App.applyFieldErrors(form, err.errors);
+                App.showFormAlert(alertBox, 'danger', err.message);
+            } finally {
+                App.setButtonLoading(submitBtn, false);
+            }
+        });
+
+        tableBody.addEventListener('click', async (e) => {
+            const editBtn = e.target.closest('.js-edit-loc');
+            const toggleBtn = e.target.closest('.js-toggle-loc');
+
+            if (editBtn) {
+                const l = JSON.parse(editBtn.closest('tr').dataset.json || '{}');
+                form.action.value = 'update';
+                form.location_id.value = l.id || '';
+                form.state.value = l.state || '';
+                form.district.value = l.district || '';
+                form.block.value = l.block || '';
+                form.village.value = l.village || '';
+                form.pincode.value = l.pincode || '';
+                form.latitude.value = l.latitude ?? '';
+                form.longitude.value = l.longitude ?? '';
+                if (heading) heading.textContent = 'Edit Location: ' + l.village;
+                submitBtn.textContent = 'Update Location';
+                if (cancelBtn) cancelBtn.classList.remove('is-hidden');
+                form.scrollIntoView({ behavior: 'smooth' });
+                return;
+            }
+
+            if (toggleBtn) {
+                try {
+                    const res = await App.apiFetch('api/admin/locations.php', {
+                        method: 'POST',
+                        body: {
+                            csrf_token: App.csrfToken,
+                            action: 'toggle_active',
+                            location_id: toggleBtn.dataset.id,
+                            is_active: Number(toggleBtn.dataset.active),
+                        },
+                    });
+                    App.showFormAlert(alertBox, 'success', res.message);
+                    await loadLocations();
+                } catch (err) {
+                    App.showFormAlert(alertBox, 'danger', err.message);
+                }
+            }
+        });
+
+        loadLocations();
     }
 
     document.addEventListener('DOMContentLoaded', () => {
@@ -937,5 +1098,6 @@
         initAdminNotifications();
         initAdminReports();
         initAdminSettings();
+        initAdminLocations();
     });
 })();

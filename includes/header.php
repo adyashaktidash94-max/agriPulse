@@ -58,6 +58,9 @@ $bodyClass = $bodyClass ?? 'public-body';
                     <li><a href="<?= e(appUrl('index.php')) ?>" class="<?= $activePage === 'home' ? 'active' : '' ?>"><?= e(t('nav_home', 'Home')) ?></a></li>
                     <li><a href="<?= e(appUrl('about.php')) ?>" class="<?= $activePage === 'about' ? 'active' : '' ?>"><?= e(t('nav_about', 'About')) ?></a></li>
                     <li><a href="<?= e(appUrl('contact.php')) ?>" class="<?= $activePage === 'contact' ? 'active' : '' ?>"><?= e(t('nav_contact', 'Contact')) ?></a></li>
+                    <?php if ($user !== null && $user['role'] === 'admin'): ?>
+                        <li><a href="<?= e(appUrl('admin/dashboard.php')) ?>">Admin Panel</a></li>
+                    <?php endif; ?>
                 </ul>
 
                 <div class="nav-actions">

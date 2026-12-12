@@ -2,7 +2,7 @@
 /**
  * Railway / Container Database Initializer
  * Waits for MySQL, creates schema tables in the target DB if missing,
- * runs seed.sql, and creates initial demo accounts if users table is empty.
+ * ensures idempotent seed data and at least one admin account exist.
  */
 
 declare(strict_types=1);
@@ -26,7 +26,6 @@ function splitSqlStatements(string $sql): array
         $ch = $sql[$i];
         $next = $i + 1 < $len ? $sql[$i + 1] : '';
 
-        // Skip -- line comments outside quotes
         if (!$inSingle && !$inDouble && $ch === '-' && $next === '-') {
             while ($i < $len && $sql[$i] !== "\n") {
                 $i++;
@@ -34,7 +33,6 @@ function splitSqlStatements(string $sql): array
             continue;
         }
 
-        // Skip /* ... */ block comments outside quotes
         if (!$inSingle && !$inDouble && $ch === '/' && $next === '*') {
             $i += 2;
             while ($i + 1 < $len && !($sql[$i] === '*' && $sql[$i + 1] === '/')) {
@@ -108,18 +106,30 @@ if (!$pdo instanceof PDO) {
     exit(0);
 }
 
-$hasUsers = $pdo->query("SHOW TABLES LIKE 'users'")->fetchColumn();
-if (!$hasUsers) {
-    fwrite(STDOUT, "[init_db] Importing schema.sql into " . DB_NAME . "...\n");
-    runSqlFile($pdo, __DIR__ . '/schema.sql');
+try {
+    $hasUsers = $pdo->query("SHOW TABLES LIKE 'users'")->fetchColumn();
+    if (!$hasUsers) {
+        fwrite(STDOUT, "[init_db] Importing schema.sql into " . DB_NAME . "...\n");
+        fflush(STDOUT);
+        runSqlFile($pdo, __DIR__ . '/schema.sql');
+    } else {
+        runSqlFile($pdo, __DIR__ . '/migrations/002_password_resets.sql');
+    }
 
-    fwrite(STDOUT, "[init_db] Importing seed.sql...\n");
+    fwrite(STDOUT, "[init_db] Ensuring idempotent seed.sql data...\n");
+    fflush(STDOUT);
     runSqlFile($pdo, __DIR__ . '/seed.sql');
 
-    fwrite(STDOUT, "[init_db] Seeding initial demo accounts...\n");
-    require __DIR__ . '/seed_users.php';
-} else {
-    // Ensure password_resets table exists on upgrades
-    runSqlFile($pdo, __DIR__ . '/migrations/002_password_resets.sql');
-    fwrite(STDOUT, "[init_db] Database already initialized.\n");
+    $adminCount = (int) $pdo->query("SELECT COUNT(*) FROM users WHERE role = 'admin'")->fetchColumn();
+    if ($adminCount === 0) {
+        fwrite(STDOUT, "[init_db] Seeding initial demo admin & farmer accounts...\n");
+        fflush(STDOUT);
+        require __DIR__ . '/seed_users.php';
+    } else {
+        fwrite(STDOUT, "[init_db] Admin account already present ({$adminCount}).\n");
+    }
+    fflush(STDOUT);
+} catch (Throwable $e) {
+    fwrite(STDERR, "[init_db ERROR] " . $e->getMessage() . "\n");
+    exit(1);
 }

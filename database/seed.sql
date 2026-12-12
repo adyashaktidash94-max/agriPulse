@@ -187,7 +187,7 @@ INSERT INTO `advisory_rules` (
 (
     'SPRAY_OPTIMAL_WINDOW', 'spray', NULL, NULL,
     'Favorable Weather Window for Field Operations',
-    'info', 'suitable', 'wind_speed_kmh', '<=', 10.00,
+    'info', 'suitable', 'wind_speed_kmh', '<=', 10.00, NULL,
     'Weather parameters appear relatively calm for scheduled field inspection or label-compliant spraying, provided no rain or crop flowering restriction applies.',
     'Wind speeds at or below 10 km/h with low rain risk minimize drift and wash-off.',
     'IMD Agromet General Field Operations Baseline', 6, 'approved', 1
