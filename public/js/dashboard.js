@@ -48,6 +48,67 @@
         const farmMetaBox = document.getElementById('dashboardFarmMeta');
         const weatherBox = document.getElementById('dashboardWeatherBox');
         const advisoriesBox = document.getElementById('dashboardAdvisoriesBox');
+        const notificationsBox = document.getElementById('dashboardNotificationsBox');
+        const evalBtn = document.getElementById('dashEvaluateAdvBtn');
+        const evalAlert = document.getElementById('dashAdvisoryAlert');
+
+        function advisoryUrlForType(type) {
+            if (type === 'spray') return App.url('farmer/spray-advisory.php');
+            if (type === 'irrigation') return App.url('farmer/irrigation.php');
+            if (type === 'frost') return App.url('farmer/frost-protection.php');
+            return App.url('farmer/advisories.php');
+        }
+
+        function renderDashboardAdvisories(list) {
+            if (!advisoriesBox) return;
+            if (!list || list.length === 0) {
+                advisoriesBox.innerHTML =
+                    '<p class="text-muted" style="margin:0;">No advisories generated for this farm yet. <a href="' +
+                    escapeHtml(App.url('farmer/advisories.php')) +
+                    '">Run rule evaluation</a> to generate crop-specific advisories.</p>';
+                return;
+            }
+            advisoriesBox.innerHTML = list
+                .slice(0, 4)
+                .map(
+                    (a) =>
+                        '<a href="' +
+                        escapeHtml(advisoryUrlForType(a.advisory_type)) +
+                        '" class="alert alert-info dashboard-item-link" style="margin-bottom:0.65rem;">' +
+                        '<strong>' +
+                        escapeHtml(a.title) +
+                        '</strong><div>' +
+                        escapeHtml(a.summary) +
+                        '</div><small style="color:var(--color-accent);font-weight:600;">Open ' +
+                        escapeHtml(String(a.advisory_type || 'general').replace(/_/g, ' ')) +
+                        ' advisory &rarr;</small></a>'
+                )
+                .join('');
+        }
+
+        if (evalBtn) {
+            evalBtn.addEventListener('click', async () => {
+                if (!farmSwitcher.value) return;
+                if (evalAlert) evalAlert.classList.add('is-hidden');
+                App.setButtonLoading(evalBtn, true, 'Checking...');
+                try {
+                    const res = await App.apiFetch('api/advisories/index.php', {
+                        method: 'POST',
+                        body: {
+                            csrf_token: App.csrfToken,
+                            farm_id: farmSwitcher.value,
+                            refresh_weather: false,
+                        },
+                    });
+                    renderDashboardAdvisories(res.advisories || []);
+                    if (evalAlert) App.showFormAlert(evalAlert, 'success', res.message || 'Advisories updated.');
+                } catch (err) {
+                    if (evalAlert) App.showFormAlert(evalAlert, 'danger', err.message);
+                } finally {
+                    App.setButtonLoading(evalBtn, false);
+                }
+            });
+        }
 
         farmSwitcher.addEventListener('change', async () => {
             const farmId = farmSwitcher.value;
@@ -98,30 +159,44 @@
                     if (data.latest_weather) {
                         const w = data.latest_weather;
                         weatherBox.innerHTML =
+                            '<a href="' + escapeHtml(App.url('farmer/weather.php')) + '" class="dashboard-weather-link">' +
                             '<div class="kpi-value">' + escapeHtml(w.temperature_c) + ' &deg;C</div>' +
                             '<div class="kpi-sub">' + escapeHtml(w.weather_condition || 'Observed') +
                             ' &middot; Humidity ' + escapeHtml(w.relative_humidity) + '%' +
                             ' &middot; Wind ' + escapeHtml(w.wind_speed_kmh) + ' km/h</div>' +
-                            '<div class="text-muted" style="font-size:0.78rem;margin-top:0.35rem;">Updated: ' + escapeHtml(w.fetched_at) + '</div>';
+                            '<div class="text-muted" style="font-size:0.78rem;margin-top:0.35rem;">Updated: ' + escapeHtml(w.fetched_at) + ' &middot; <span style="color:var(--color-accent);font-weight:600;">View full forecast &rarr;</span></div></a>';
                     } else {
                         weatherBox.innerHTML =
-                            '<p class="text-muted" style="margin:0;">No weather record cached yet for this farm. Live Open-Meteo / IMD sync connects in Phase 5.</p>';
+                            '<a href="' + escapeHtml(App.url('farmer/weather.php')) + '" class="dashboard-weather-link">' +
+                            '<p class="text-muted" style="margin:0;">Click to load live weather for this farm.</p></a>';
                     }
                 }
 
-                if (advisoriesBox) {
-                    if (!data.recent_advisories || data.recent_advisories.length === 0) {
-                        advisoriesBox.innerHTML =
-                            '<p class="text-muted" style="margin:0;">No advisories generated for this farm yet. Rule-based evaluation connects in Phase 6.</p>';
+                renderDashboardAdvisories(data.recent_advisories || []);
+
+                if (notificationsBox && data.recent_notifications) {
+                    if (data.recent_notifications.length === 0) {
+                        notificationsBox.innerHTML =
+                            '<p class="text-muted" style="margin:0;">No weather warnings, crop advisories, or announcements yet. <a href="' +
+                            escapeHtml(App.url('farmer/notifications.php')) +
+                            '">Open notification inbox</a>.</p>';
                     } else {
-                        advisoriesBox.innerHTML = data.recent_advisories
+                        notificationsBox.innerHTML = data.recent_notifications
                             .map(
-                                (a) =>
-                                    '<div class="alert alert-info" style="margin-bottom:0.65rem;"><strong>' +
-                                    escapeHtml(a.title) +
-                                    '</strong><div>' +
-                                    escapeHtml(a.summary) +
-                                    '</div></div>'
+                                (n) =>
+                                    '<a href="' +
+                                    escapeHtml(App.url('farmer/notifications.php')) +
+                                    '" class="alert ' +
+                                    (Number(n.is_read) === 0 ? 'alert-warning' : 'alert-info') +
+                                    ' dashboard-item-link" style="margin-bottom:0.65rem;"><strong>' +
+                                    escapeHtml(n.title) +
+                                    '</strong><div style="font-size:0.86rem;">' +
+                                    escapeHtml(n.message) +
+                                    '</div><small class="text-muted">' +
+                                    escapeHtml(String(n.notification_type || '').replace(/_/g, ' ')) +
+                                    ' &middot; ' +
+                                    escapeHtml(n.created_at) +
+                                    ' &middot; <span style="color:var(--color-accent);font-weight:600;">View &rarr;</span></small></a>'
                             )
                             .join('');
                     }

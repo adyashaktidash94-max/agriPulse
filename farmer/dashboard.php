@@ -59,7 +59,7 @@ if ($selectedFarm !== null) {
     $latestWeather = $wxStmt->fetch() ?: null;
 
     $advStmt = $pdo->prepare(
-        'SELECT title, summary, severity, valid_until
+        'SELECT id, advisory_type, title, summary, severity, valid_until
          FROM advisories
          WHERE farm_id = :farm_id AND review_status IN ("approved", "published")
          ORDER BY created_at DESC LIMIT 4'
@@ -130,7 +130,9 @@ $recentNotifications = $recentNotifStmt->fetchAll();
             <?= !empty($activeCrops) ? e($activeCrops[0]['crop_name']) : 'None yet' ?>
         </div>
         <div class="kpi-sub">
-            <?= !empty($activeCrops) ? e($activeCrops[0]['stage_name'] ?? 'Stage not selected') : 'Assign a crop to start' ?>
+            <a href="<?= e(appUrl('farmer/crops.php')) ?>">
+                <?= !empty($activeCrops) ? e($activeCrops[0]['stage_name'] ?? 'Select growth stage') : 'Assign a crop to start' ?>
+            </a>
         </div>
     </div>
 
@@ -189,19 +191,23 @@ $recentNotifications = $recentNotifStmt->fetchAll();
         <div id="weatherStatusBanner" class="alert is-hidden" role="alert"></div>
         <div id="dashboardWeatherBox">
             <?php if ($latestWeather !== null): ?>
-                <div class="kpi-value"><?= e((string) $latestWeather['temperature_c']) ?> &deg;C</div>
-                <div class="kpi-sub">
-                    <?= e((string) ($latestWeather['weather_condition'] ?? 'Observed')) ?>
-                    &middot; Humidity <?= e((string) $latestWeather['relative_humidity']) ?>%
-                    &middot; Wind <?= e((string) $latestWeather['wind_speed_kmh']) ?> km/h
-                </div>
-                <div class="text-muted" style="font-size:0.78rem;margin-top:0.35rem;">
-                    Last updated: <?= e((string) $latestWeather['fetched_at']) ?>
-                </div>
+                <a href="<?= e(appUrl('farmer/weather.php')) ?>" class="dashboard-weather-link" title="Open full weather &amp; 7-day forecast">
+                    <div class="kpi-value"><?= e((string) $latestWeather['temperature_c']) ?> &deg;C</div>
+                    <div class="kpi-sub">
+                        <?= e((string) ($latestWeather['weather_condition'] ?? 'Observed')) ?>
+                        &middot; Humidity <?= e((string) $latestWeather['relative_humidity']) ?>%
+                        &middot; Wind <?= e((string) $latestWeather['wind_speed_kmh']) ?> km/h
+                    </div>
+                    <div class="text-muted" style="font-size:0.78rem;margin-top:0.35rem;">
+                        Last updated: <?= e((string) $latestWeather['fetched_at']) ?> &middot; <span style="color:var(--color-accent);font-weight:600;">View full forecast &rarr;</span>
+                    </div>
+                </a>
             <?php else: ?>
-                <p class="text-muted" style="margin:0;">
-                    <?= $selectedFarm !== null ? 'Syncing weather for your farm...' : 'Add a farm to load live weather and charts.' ?>
-                </p>
+                <a href="<?= e(appUrl('farmer/weather.php')) ?>" class="dashboard-weather-link">
+                    <p class="text-muted" style="margin:0;">
+                        <?= $selectedFarm !== null ? 'Syncing weather for your farm...' : 'Add a farm to load live weather and charts.' ?>
+                    </p>
+                </a>
             <?php endif; ?>
         </div>
     </section>
@@ -210,15 +216,24 @@ $recentNotifications = $recentNotifStmt->fetchAll();
 <?php if ($selectedFarm !== null): ?>
     <div class="grid-3" style="margin-bottom:1.5rem;">
         <section class="card">
-            <div class="card-header-flex"><h3>Temperature Trend</h3></div>
+            <div class="card-header-flex">
+                <h3>Temperature Trend</h3>
+                <a href="<?= e(appUrl('farmer/weather.php')) ?>" class="card-header-link">Details &rarr;</a>
+            </div>
             <div style="position:relative;height:210px;"><canvas id="weatherTempChart"></canvas></div>
         </section>
         <section class="card">
-            <div class="card-header-flex"><h3>Rainfall Forecast</h3></div>
+            <div class="card-header-flex">
+                <h3>Rainfall Forecast</h3>
+                <a href="<?= e(appUrl('farmer/weather.php')) ?>" class="card-header-link">Details &rarr;</a>
+            </div>
             <div style="position:relative;height:210px;"><canvas id="weatherRainChart"></canvas></div>
         </section>
         <section class="card">
-            <div class="card-header-flex"><h3>Humidity Trend</h3></div>
+            <div class="card-header-flex">
+                <h3>Humidity Trend</h3>
+                <a href="<?= e(appUrl('farmer/weather.php')) ?>" class="card-header-link">Details &rarr;</a>
+            </div>
             <div style="position:relative;height:210px;"><canvas id="weatherHumidityChart"></canvas></div>
         </section>
     </div>
@@ -280,19 +295,34 @@ $recentNotifications = $recentNotifStmt->fetchAll();
         <div class="card-header-flex">
             <h3>Recent Advisories</h3>
             <div class="table-actions">
-                <a href="<?= e(appUrl('farmer/spray-advisory.php')) ?>" class="btn btn-outline btn-sm">Spray Check</a>
-                <a href="<?= e(appUrl('farmer/advisories.php')) ?>" class="btn btn-primary btn-sm">View All Advisories</a>
+                <?php if ($selectedFarm !== null): ?>
+                    <button type="button" id="dashEvaluateAdvBtn" class="btn btn-outline btn-sm">Run Check</button>
+                <?php endif; ?>
+                <a href="<?= e(appUrl('farmer/spray-advisory.php')) ?>" class="btn btn-outline btn-sm">Spray</a>
+                <a href="<?= e(appUrl('farmer/irrigation.php')) ?>" class="btn btn-outline btn-sm">Irrigation</a>
+                <a href="<?= e(appUrl('farmer/frost-protection.php')) ?>" class="btn btn-outline btn-sm">Frost</a>
+                <a href="<?= e(appUrl('farmer/advisories.php')) ?>" class="btn btn-primary btn-sm">All Advisories</a>
             </div>
         </div>
+        <div id="dashAdvisoryAlert" class="alert is-hidden" role="alert"></div>
         <div id="dashboardAdvisoriesBox">
             <?php if (empty($recentAdvisories)): ?>
                 <p class="text-muted" style="margin:0;">No advisories generated yet for this farm. <a href="<?= e(appUrl('farmer/advisories.php')) ?>">Run rule evaluation</a> to generate crop-specific spray, irrigation, and frost advisories.</p>
             <?php else: ?>
                 <?php foreach ($recentAdvisories as $adv): ?>
-                    <div class="alert alert-info" style="margin-bottom:0.65rem;">
+                    <?php
+                    $advPage = match ($adv['advisory_type'] ?? 'general') {
+                        'spray' => 'farmer/spray-advisory.php',
+                        'irrigation' => 'farmer/irrigation.php',
+                        'frost' => 'farmer/frost-protection.php',
+                        default => 'farmer/advisories.php',
+                    };
+                    ?>
+                    <a href="<?= e(appUrl($advPage)) ?>" class="alert alert-info dashboard-item-link" style="margin-bottom:0.65rem;">
                         <strong><?= e($adv['title']) ?></strong>
                         <div><?= e($adv['summary']) ?></div>
-                    </div>
+                        <small style="color:var(--color-accent);font-weight:600;">Open <?= e(str_replace('_', ' ', (string) $adv['advisory_type'])) ?> advisory &rarr;</small>
+                    </a>
                 <?php endforeach; ?>
             <?php endif; ?>
         </div>
@@ -303,17 +333,19 @@ $recentNotifications = $recentNotifStmt->fetchAll();
             <h3>Recent Notifications</h3>
             <a href="<?= e(appUrl('farmer/notifications.php')) ?>" class="btn btn-outline btn-sm">Inbox &amp; History</a>
         </div>
-        <?php if (empty($recentNotifications)): ?>
-            <p class="text-muted" style="margin:0;">No weather warnings, crop advisories, or announcements yet.</p>
-        <?php else: ?>
-            <?php foreach ($recentNotifications as $n): ?>
-                <div class="alert <?= (int) $n['is_read'] === 0 ? 'alert-warning' : 'alert-info' ?>" style="margin-bottom:0.65rem;">
-                    <strong><?= e($n['title']) ?></strong>
-                    <div style="font-size:0.86rem;"><?= e($n['message']) ?></div>
-                    <small class="text-muted"><?= e(str_replace('_', ' ', $n['notification_type'])) ?> &middot; <?= e((string) $n['created_at']) ?></small>
-                </div>
-            <?php endforeach; ?>
-        <?php endif; ?>
+        <div id="dashboardNotificationsBox">
+            <?php if (empty($recentNotifications)): ?>
+                <p class="text-muted" style="margin:0;">No weather warnings, crop advisories, or announcements yet. <a href="<?= e(appUrl('farmer/notifications.php')) ?>">Open notification inbox</a>.</p>
+            <?php else: ?>
+                <?php foreach ($recentNotifications as $n): ?>
+                    <a href="<?= e(appUrl('farmer/notifications.php')) ?>" class="alert <?= (int) $n['is_read'] === 0 ? 'alert-warning' : 'alert-info' ?> dashboard-item-link" style="margin-bottom:0.65rem;">
+                        <strong><?= e($n['title']) ?></strong>
+                        <div style="font-size:0.86rem;"><?= e($n['message']) ?></div>
+                        <small class="text-muted"><?= e(str_replace('_', ' ', $n['notification_type'])) ?> &middot; <?= e((string) $n['created_at']) ?> &middot; <span style="color:var(--color-accent);font-weight:600;">View &rarr;</span></small>
+                    </a>
+                <?php endforeach; ?>
+            <?php endif; ?>
+        </div>
     </section>
 </div>
 

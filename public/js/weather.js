@@ -211,6 +211,9 @@
         const dashWxBox = document.getElementById('dashboardWeatherBox');
         if (dashWxBox) {
             dashWxBox.innerHTML =
+                '<a href="' +
+                escapeHtml(App.url('farmer/weather.php')) +
+                '" class="dashboard-weather-link" title="Open full weather &amp; 7-day forecast">' +
                 '<div class="kpi-value">' +
                 escapeHtml(cur.temperature_c ?? '-') +
                 ' &deg;C</div>' +
@@ -231,7 +234,9 @@
                 ' mm/day &middot; Updated: ' +
                 escapeHtml(data.fetched_at || '-') +
                 (data.is_stale ? ' <span class="badge badge-warning">Stale Cache</span>' : ' <span class="badge badge-green">Current</span>') +
-                '</div>';
+                ' &middot; <span style="color:var(--color-accent);font-weight:600;">View full forecast &rarr;</span>' +
+                '</div>' +
+                '</a>';
         }
     }
 

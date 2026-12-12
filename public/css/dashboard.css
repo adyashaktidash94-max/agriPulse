@@ -340,3 +340,39 @@
     gap: 0.45rem;
     margin-top: 0.5rem;
 }
+
+.dashboard-item-link {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+    transition: transform var(--transition-fast), box-shadow var(--transition-fast), border-color var(--transition-fast);
+}
+
+.dashboard-item-link:hover {
+    text-decoration: none;
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-sm);
+    border-color: var(--color-accent);
+}
+
+.dashboard-weather-link {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+    border-radius: var(--radius-sm);
+    padding: 0.25rem;
+    margin: -0.25rem;
+    transition: background-color var(--transition-fast);
+}
+
+.dashboard-weather-link:hover {
+    text-decoration: none;
+    background-color: var(--color-bg);
+}
+
+.card-header-link {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--color-accent);
+    white-space: nowrap;
+}
