@@ -7,7 +7,7 @@ declare(strict_types=1);
 
 $portalRole = 'farmer';
 $pageTitle = 'Notifications — AgriPulse';
-$pageHeading = t('nav_notifications', 'Notifications & Alerts');
+$pageHeading = 'Notifications & Alerts';
 $activeNav = 'notifications';
 $useDashboardJs = true;
 $useNotificationsJs = true;
