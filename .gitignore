@@ -1,0 +1,16 @@
+# Local environment overrides & credentials
+config/local.php
+
+# Runtime logs & temporary files
+storage/logs/*.log
+*.log
+
+# Railway CLI local state
+.railway/
+crop-and-spray-advisory/
+
+# OS / Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
